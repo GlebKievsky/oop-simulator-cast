@@ -1,0 +1,1012 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>C# Upcasting & Downcasting: Інтерактивна гра</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Nunito:wght@400;700;900&display=swap");
+
+      body {
+        font-family: "Nunito", sans-serif;
+        background-color: #0f172a;
+        color: #f8fafc;
+        overflow: hidden;
+        margin: 0;
+        padding: 0;
+        height: 100vh;
+      }
+
+      /* Syntax Highlighting */
+      .code-font {
+        font-family: "Fira Code", monospace;
+        font-size: 0.9rem;
+        line-height: 1.5;
+      }
+      .kw {
+        color: #c678dd;
+        font-weight: bold;
+      } /* Keyword */
+      .type {
+        color: #e5c07b;
+      } /* Type/Class */
+      .var {
+        color: #e06c75;
+      } /* Variable */
+      .str {
+        color: #98c379;
+      } /* String */
+      .cmt {
+        color: #5c6370;
+        font-style: italic;
+      } /* Comment */
+      .func {
+        color: #61afef;
+      } /* Function */
+      .punc {
+        color: #abb2bf;
+      } /* Punctuation */
+
+      .code-line {
+        padding: 2px 8px;
+        border-radius: 4px;
+        transition: all 0.3s ease;
+        border-left: 4px solid transparent;
+      }
+
+      .highlight-line {
+        background-color: rgba(235, 198, 52, 0.2);
+        border-left: 4px solid #f59e0b;
+        box-shadow: 0 0 10px rgba(245, 158, 11, 0.1);
+      }
+
+      /* Memory Map CSS */
+      .memory-area {
+        display: flex;
+        justify-content: space-between;
+        height: 250px;
+        margin-top: 20px;
+        position: relative;
+      }
+
+      .memory-column {
+        width: 45%;
+        background: #1e293b;
+        border-radius: 8px;
+        border: 2px solid #334155;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        position: relative;
+      }
+
+      .memory-title {
+        font-weight: bold;
+        color: #94a3b8;
+        text-transform: uppercase;
+        font-size: 0.8rem;
+        letter-spacing: 1px;
+        margin-bottom: 5px;
+      }
+
+      .memory-block {
+        background: #3b82f6;
+        color: white;
+        padding: 8px 15px;
+        border-radius: 6px;
+        font-family: "Fira Code", monospace;
+        font-size: 0.85rem;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        opacity: 0;
+        transform: scale(0.8);
+        position: relative;
+        z-index: 10;
+      }
+
+      .memory-block.visible {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      .heap-obj {
+        background: #10b981;
+        border: 2px dashed #a7f3d0;
+        min-width: 120px;
+        text-align: center;
+      }
+
+      .stack-var {
+        background: #6366f1;
+        cursor: pointer;
+        border: 2px solid transparent;
+      }
+
+      .stack-var.interactive {
+        animation: pulse 1.5s infinite;
+        border: 2px dashed #fbbf24;
+      }
+
+      .target-box {
+        border: 2px dashed #94a3b8;
+        background: rgba(148, 163, 184, 0.1);
+        color: #94a3b8;
+        padding: 8px 15px;
+        border-radius: 6px;
+        font-family: "Fira Code", monospace;
+        font-size: 0.85rem;
+        transition: all 0.3s;
+      }
+
+      .target-box.active {
+        border-color: #fbbf24;
+        background: rgba(251, 191, 36, 0.2);
+        color: #fbbf24;
+        animation: pulse 1.5s infinite;
+      }
+
+      /* SVG Arrows */
+      #arrows-container {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 5;
+      }
+      .arrow-line {
+        stroke: #f59e0b;
+        stroke-width: 3;
+        fill: none;
+        stroke-dasharray: 1000;
+        stroke-dashoffset: 1000;
+        transition: stroke-dashoffset 0.8s ease-out;
+      }
+      .arrow-head {
+        fill: #f59e0b;
+        opacity: 0;
+        transition: opacity 0.3s ease-out 0.8s;
+      }
+      .arrow-visible .arrow-line {
+        stroke-dashoffset: 0;
+      }
+      .arrow-visible .arrow-head {
+        opacity: 1;
+      }
+
+      .arrow-error .arrow-line {
+        stroke: #ef4444;
+        stroke-dashoffset: 0;
+      }
+      .arrow-error .arrow-head {
+        fill: #ef4444;
+        opacity: 1;
+      }
+
+      @keyframes pulse {
+        0% {
+          box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.7);
+        }
+        70% {
+          box-shadow: 0 0 0 10px rgba(251, 191, 36, 0);
+        }
+        100% {
+          box-shadow: 0 0 0 0 rgba(251, 191, 36, 0);
+        }
+      }
+
+      /* Interactive Quiz Elements */
+      .quiz-option {
+        background: #1e293b;
+        border: 2px solid #334155;
+        padding: 10px;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+      .quiz-option:hover {
+        background: #334155;
+        transform: translateY(-2px);
+      }
+      .quiz-option.correct {
+        background: #065f46;
+        border-color: #10b981;
+      }
+      .quiz-option.wrong {
+        background: #7f1d1d;
+        border-color: #ef4444;
+      }
+
+      /* Screens */
+      #intro-screen {
+        display: flex;
+      }
+      #app-screen {
+        display: none;
+      }
+
+      /* Drag UI */
+      #drag-line {
+        position: absolute;
+        stroke: #3b82f6;
+        stroke-width: 4;
+        stroke-dasharray: 5, 5;
+        display: none;
+        z-index: 50;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Intro Screen -->
+    <div
+      id="intro-screen"
+      class="flex-col items-center justify-center h-full w-full bg-slate-900 absolute z-50"
+    >
+      <div
+        class="max-w-3xl text-center p-8 bg-slate-800 rounded-2xl shadow-2xl border border-slate-700"
+      >
+        <h1
+          class="text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-emerald-400 mb-6 drop-shadow-lg"
+        >
+          Upcasting & Downcasting
+        </h1>
+        <p class="text-xl text-slate-300 mb-8 leading-relaxed">
+          Заплутались, що куди вказує? Не розумієте, чому
+          <code>Animal animal = dog;</code> працює неявно?<br />
+          Зараз ми <b>візуалізуємо пам'ять</b>, побудуємо посилання власноруч і
+          розберемо це до найдрібніших деталей!
+        </p>
+        <button
+          onclick="startGame()"
+          class="px-8 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold rounded-xl text-xl shadow-lg transform transition hover:scale-105"
+        >
+          Почати інтерактив 🚀
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Application Screen -->
+    <div id="app-screen" class="flex w-full h-full">
+      <!-- Left Panel: Code -->
+      <div
+        class="w-1/2 h-full bg-[#282c34] p-6 overflow-y-auto border-r border-slate-700 relative"
+      >
+        <div
+          class="absolute top-0 right-0 bg-slate-800 text-slate-400 text-xs px-3 py-1 rounded-bl-lg"
+        >
+          Program.cs
+        </div>
+        <pre class="code-font mt-4"><code id="code-content">
+<span class="kw">class</span> <span class="type">Animal</span>
+<span class="punc">{</span>
+    <span class="kw">public virtual void</span> <span class="func">Speak</span><span class="punc">()</span> <span class="punc">{</span> <span class="punc">}</span>
+<span class="punc">}</span>
+
+<span class="kw">class</span> <span class="type">Dog</span> <span class="punc">:</span> <span class="type">Animal</span>
+<span class="punc">{</span>
+    <span class="kw">public override void</span> <span class="func">Speak</span><span class="punc">()</span> 
+    <span class="punc">{</span> <span class="type">Console</span><span class="punc">.</span><span class="func">WriteLine</span><span class="punc">(</span><span class="str">"Woof!"</span><span class="punc">);</span> <span class="punc">}</span>
+<span class="punc">}</span>
+
+<span class="kw">class</span> <span class="type">Cat</span> <span class="punc">:</span> <span class="type">Animal</span>
+<span class="punc">{</span>
+    <span class="kw">public override void</span> <span class="func">Speak</span><span class="punc">()</span> 
+    <span class="punc">{</span> <span class="type">Console</span><span class="punc">.</span><span class="func">WriteLine</span><span class="punc">(</span><span class="str">"Meow!"</span><span class="punc">);</span> <span class="punc">}</span>
+<span class="punc">}</span>
+
+<span class="kw">class</span> <span class="type">Program</span>
+<span class="punc">{</span><div id="line-method" class="code-line">    <span class="kw">public static void</span> <span class="func">MakeAnimalSpeak</span><span class="punc">(</span><span id="param-animal" class="type">Animal</span> <span class="var">animal</span><span class="punc">)</span></div><span class="punc">    {</span><div id="line-speak" class="code-line">        <span class="cmt">// Поліморфізм у дії</span></div><div id="line-speak-call" class="code-line">        <span class="var">animal</span><span class="punc">.</span><span class="func">Speak</span><span class="punc">();</span></div><span class="punc">    }</span>
+
+    <span class="kw">public static void</span> <span class="func">Main</span><span class="punc">(</span><span class="type">string</span><span class="punc">[]</span> <span class="var">args</span><span class="punc">)</span>
+    <span class="punc">{</span><div id="line-new-dog" class="code-line">        <span class="type">Dog</span> <span class="var">dog</span> <span class="punc">=</span> <span class="kw">new</span> <span class="type">Dog</span><span class="punc">();</span></div><div id="line-new-cat" class="code-line">        <span class="type">Cat</span> <span class="var">cat</span> <span class="punc">=</span> <span class="kw">new</span> <span class="type">Cat</span><span class="punc">();</span></div>
+<div id="line-call-dog" class="code-line">        <span class="func">MakeAnimalSpeak</span><span class="punc">(</span><span class="var">dog</span><span class="punc">);</span></div><div id="line-call-cat" class="code-line">        <span class="func">MakeAnimalSpeak</span><span class="punc">(</span><span class="var">cat</span><span class="punc">);</span></div>
+<div id="line-downcast-explicit" class="code-line hidden">        <span class="cmt">// Явне перетворення (Downcast)</span>
+        <span class="type">Animal</span> <span class="var">someAnim</span> <span class="punc">=</span> <span class="kw">new</span> <span class="type">Dog</span><span class="punc">();</span>
+        <span class="type">Dog</span> <span class="var">myDog</span> <span class="punc">=</span> <span class="punc">(</span><span class="type">Dog</span><span class="punc">)</span><span class="var">someAnim</span><span class="punc">;</span></div><div id="line-downcast-is" class="code-line hidden">        <span class="cmt">// Безпечний Downcast через 'is'</span>
+        <span class="kw">if</span> <span class="punc">(</span><span class="var">someAnim</span> <span class="kw">is</span> <span class="type">Dog</span> <span class="var">safeDog</span><span class="punc">)</span> 
+        <span class="punc">{</span> <span class="var">safeDog</span><span class="punc">.</span><span class="func">Speak</span><span class="punc">();</span> <span class="punc">}</span></div><div id="line-downcast-as" class="code-line hidden">        <span class="cmt">// Безпечний Downcast через 'as'</span>
+        <span class="type">Dog</span> <span class="var">anotherDog</span> <span class="punc">=</span> <span class="var">someAnim</span> <span class="kw">as</span> <span class="type">Dog</span><span class="punc">;</span>
+        <span class="kw">if</span> <span class="punc">(</span><span class="var">anotherDog</span> <span class="punc">!=</span> <span class="kw">null</span><span class="punc">)</span> <span class="punc">{</span> <span class="punc">...</span> <span class="punc">}</span></div><span class="punc">    }</span>
+<span class="punc">}</span>
+            </code></pre>
+      </div>
+
+      <!-- Right Panel: Interactive -->
+      <div
+        class="w-1/2 h-full bg-slate-900 p-8 flex flex-col justify-between overflow-y-auto"
+      >
+        <div id="dynamic-content">
+          <h2 id="step-title" class="text-3xl font-bold text-amber-400 mb-4">
+            Крок 1: Підготовка
+          </h2>
+          <div
+            id="step-description"
+            class="text-lg text-slate-300 leading-relaxed mb-6"
+          >
+            Текст пояснення
+          </div>
+
+          <!-- Memory Visualizer -->
+          <div
+            class="bg-slate-800 rounded-xl p-4 border border-slate-700 relative"
+          >
+            <h3 class="text-center font-bold text-slate-400 mb-2">
+              Оперативна пам'ять
+            </h3>
+            <div class="memory-area">
+              <!-- Stack -->
+              <div class="memory-column">
+                <span class="memory-title">Стек (Змінні/Посилання)</span>
+                <div
+                  id="var-dog"
+                  class="memory-block stack-var hidden"
+                  onmousedown="startDrag(event, 'var-dog', 'obj-dog')"
+                >
+                  <span class="type">Dog</span> <span class="var">dog</span>
+                </div>
+                <div id="var-cat" class="memory-block stack-var hidden">
+                  <span class="type">Cat</span> <span class="var">cat</span>
+                </div>
+
+                <div
+                  id="param-box-area"
+                  class="w-full flex justify-center mt-auto mb-4 hidden"
+                >
+                  <div id="box-animal" class="target-box text-center">
+                    <span class="text-xs opacity-70 block mb-1"
+                      >Параметр методу</span
+                    >
+                    <span class="type">Animal</span>
+                    <span class="var">animal</span
+                    ><span
+                      id="assign-text"
+                      class="hidden text-amber-400 text-xs mt-1 block"
+                      >= ?</span
+                    >
+                  </div>
+                </div>
+                <div
+                  id="var-someanim"
+                  class="memory-block stack-var hidden"
+                  style="background: #8b5cf6"
+                >
+                  <span class="type">Animal</span>
+                  <span class="var">someAnim</span>
+                </div>
+                <div id="var-mydog" class="target-box mt-2 hidden text-center">
+                  <span class="type">Dog</span> <span class="var">myDog</span>
+                </div>
+              </div>
+
+              <!-- Heap -->
+              <div class="memory-column">
+                <span class="memory-title">Купа (Самі Об'єкти)</span>
+                <div id="obj-dog" class="memory-block heap-obj hidden">
+                  <div><b class="text-emerald-100">Об'єкт: Dog</b></div>
+                  <div class="text-xs opacity-80 mt-1">
+                    [Метод Speak() -> Woof]
+                  </div>
+                </div>
+                <div id="obj-cat" class="memory-block heap-obj hidden mt-4">
+                  <div><b class="text-emerald-100">Об'єкт: Cat</b></div>
+                  <div class="text-xs opacity-80 mt-1">
+                    [Метод Speak() -> Meow]
+                  </div>
+                </div>
+              </div>
+
+              <!-- SVG for drawing references -->
+              <svg id="arrows-container">
+                <defs>
+                  <marker
+                    id="arrowhead"
+                    markerWidth="10"
+                    markerHeight="7"
+                    refX="9"
+                    refY="3.5"
+                    orient="auto"
+                  >
+                    <polygon points="0 0, 10 3.5, 0 7" class="arrow-head" />
+                  </marker>
+                  <marker
+                    id="arrowhead-error"
+                    markerWidth="10"
+                    markerHeight="7"
+                    refX="9"
+                    refY="3.5"
+                    orient="auto"
+                  >
+                    <polygon points="0 0, 10 3.5, 0 7" fill="#ef4444" />
+                  </marker>
+                </defs>
+                <path
+                  id="arrow-dog"
+                  class="arrow-line"
+                  d=""
+                  marker-end="url(#arrowhead)"
+                />
+                <path
+                  id="arrow-cat"
+                  class="arrow-line"
+                  d=""
+                  marker-end="url(#arrowhead)"
+                />
+                <path
+                  id="arrow-param"
+                  class="arrow-line"
+                  d=""
+                  marker-end="url(#arrowhead)"
+                />
+                <path
+                  id="arrow-downcast"
+                  class="arrow-line"
+                  d=""
+                  marker-end="url(#arrowhead)"
+                />
+              </svg>
+            </div>
+
+            <svg
+              style="
+                position: absolute;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                pointer-events: none;
+                z-index: 50;
+              "
+            >
+              <line id="drag-line" x1="0" y1="0" x2="0" y2="0" />
+            </svg>
+          </div>
+
+          <!-- Quiz Area -->
+          <div id="quiz-area" class="mt-6 hidden grid grid-cols-1 gap-3">
+            <!-- Dynamic quiz buttons go here -->
+          </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="flex justify-between mt-8 border-t border-slate-700 pt-6">
+          <button
+            id="btn-prev"
+            onclick="prevStep()"
+            class="px-6 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-white font-semibold transition opacity-50 cursor-not-allowed"
+            disabled
+          >
+            Назад
+          </button>
+          <div class="flex items-center text-slate-500 font-bold">
+            Крок <span id="step-counter" class="mx-2 text-white">1</span> з
+            <span id="total-steps">X</span>
+          </div>
+          <button
+            id="btn-next"
+            onclick="nextStep()"
+            class="px-8 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg text-white font-bold shadow-[0_0_15px_rgba(37,99,235,0.5)] transition"
+          >
+            Далі
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // --- Data & Steps Definition ---
+      const steps = [
+        {
+          title: "Фундамент: Класи",
+          codeLine: null,
+          text: "Поглянь на лівий екран. У нас є базовий клас <code>Animal</code> та два класи-спадкоємці: <code>Dog</code> і <code>Cat</code>.<br><br>Зверни увагу: ми маємо метод <code>MakeAnimalSpeak</code>, який приймає параметр <b>базового</b> типу <code>Animal</code>.",
+          action: () => resetVisuals(),
+        },
+        {
+          title: "Створення об'єкта та посилання",
+          codeLine: "line-new-dog",
+          text: "Тут відбувається дві речі:<br>1. <code>new Dog()</code> створює реальний об'єкт у пам'яті (в <b>Купі</b>).<br>2. <code>Dog dog</code> створює <b>посилання</b> (змінну в Стеку).<br><br>Ця змінна не є самою собакою, вона лише <b>вказує</b> на місце в пам'яті, де лежить об'єкт собаки.",
+          action: () => {
+            showElement("var-dog");
+            showElement("obj-dog");
+            setTimeout(
+              () => drawArrow("var-dog", "obj-dog", "arrow-dog", true),
+              500,
+            );
+          },
+        },
+        {
+          title: "Виклик методу: Передача посилання",
+          codeLine: "line-call-dog",
+          text: "Ми викликаємо метод <code>MakeAnimalSpeak(dog)</code>. <br><br>Оскільки класи у C# — це <b>посилальні типи</b>, ми не копіюємо саму собаку в метод. Ми передаємо лише <b>посилання</b> (адресу в пам'яті), на яку вказує змінна <code>dog</code>.",
+          action: () => {
+            showElement("param-box-area");
+          },
+        },
+        {
+          title: "Магія Upcast-у (Неявного)",
+          codeLine: "line-method",
+          text: "<b>Ось він — UPCAST!</b><br>Локальна змінна методу <code>Animal animal</code> отримує посилання, яке ми передали.<br>Фактично відбувається: <code class='text-amber-400 bg-slate-800 p-1 rounded'>Animal animal = dog;</code><br><br><b>ІНТЕРАКТИВ:</b> Щоб зрозуміти це, <b class='text-amber-400'>затисни мишкою блок 'Dog dog' (у Стеку) і перетягни лінію до блоку 'Animal animal'</b>.",
+          action: () => {
+            document.getElementById("btn-next").disabled = true;
+            document
+              .getElementById("btn-next")
+              .classList.add("opacity-50", "cursor-not-allowed");
+            document
+              .getElementById("btn-next")
+              .classList.remove("shadow-[0_0_15px_rgba(37,99,235,0.5)]");
+            document.getElementById("box-animal").classList.add("active");
+            document.getElementById("var-dog").classList.add("interactive");
+            setupDragDrop();
+          },
+        },
+        {
+          title: "Чому Upcast відбувається НЕЯВНО?",
+          codeLine: "line-method",
+          text: "Ви щойно скопіювали посилання. Змінна типу <code>Animal</code> тепер безпечно вказує на об'єкт <code>Dog</code>.<br><br><b>Чому компілятор робить це без нашого дозволу (неявно)?</b><br>Бо <i>кожна Собака гарантовано є Твариною</i>! <br><br><b>Аналогія:</b> Це як перетворення цілого числа (<code>int</code>) у число з плаваючою крапкою (<code>double</code>). Кожне ціле число (наприклад, 5) можна без втрат записати як 5.0. Тому <code>double d = 5;</code> працює <b>неявно</b>.",
+          action: () => {
+            // Arrow already drawn by interactive drag
+          },
+        },
+        {
+          title: "Поліморфізм у дії",
+          codeLine: "line-speak-call",
+          text: "Незважаючи на те, що змінна <code>animal</code> має тип <code>Animal</code>, вона вказує на об'єкт <code>Dog</code> у Купі.<br><br>Коли ми викликаємо <code>animal.Speak()</code>, програма йде по посиланню, бачить, що там лежить Собака, і викликає <b>перевизначений</b> метод собаки.<br><br>Результат на екрані: <b>Woof!</b>",
+          action: () => {
+            highlightArrow("arrow-param");
+            document.getElementById("obj-dog").style.boxShadow =
+              "0 0 20px #10b981";
+            setTimeout(
+              () =>
+                (document.getElementById("obj-dog").style.boxShadow =
+                  "0 4px 6px -1px rgba(0, 0, 0, 0.1)"),
+              1500,
+            );
+          },
+        },
+        {
+          title: "А що з котом?",
+          codeLine: "line-call-cat",
+          text: "Те ж саме відбувається для кота. Створюється об'єкт, змінна <code>cat</code> вказує на нього. Передаємо посилання, відбувається неявний Upcast (<code>Animal animal = cat;</code>), і поліморфізм викликає 'Meow!'.",
+          action: () => {
+            hideArrow("arrow-param");
+            hideArrow("arrow-dog");
+            document.getElementById("assign-text").classList.add("hidden");
+            document.getElementById("var-dog").style.opacity = "0.5";
+
+            showElement("var-cat");
+            showElement("obj-cat");
+            setTimeout(() => {
+              drawArrow("var-cat", "obj-cat", "arrow-cat", true);
+              setTimeout(() => {
+                drawArrow("box-animal", "obj-cat", "arrow-param", true);
+                document.getElementById("obj-cat").style.boxShadow =
+                  "0 0 20px #10b981";
+                setTimeout(
+                  () =>
+                    (document.getElementById("obj-cat").style.boxShadow =
+                      "none"),
+                  1000,
+                );
+              }, 800);
+            }, 500);
+          },
+        },
+        {
+          title: "Зворотній шлях: Downcasting",
+          codeLine: "line-downcast-explicit",
+          text: "Тепер розберемо зворотну ситуацію. У нас є змінна <code>someAnim</code> (тип Animal), яка зараз вказує на Собаку. Ми хочемо зберегти це посилання у змінну <code>myDog</code> типу Dog.<br><br><code>Dog myDog = someAnim;</code> — <b>викличе помилку компіляції!</b><br><br>Чому? Бо компілятор бачить тип Animal і думає: <i>'А раптом там кіт? Або слон?'</i> Не кожна тварина є собакою!",
+          action: () => {
+            unhideCode("line-downcast-explicit");
+            resetVisualsPartial();
+            showElement("var-someanim");
+            showElement("obj-dog");
+            setTimeout(
+              () => drawArrow("var-someanim", "obj-dog", "arrow-dog", true),
+              300,
+            );
+          },
+        },
+        {
+          title: "Явне перетворення (Explicit)",
+          codeLine: "line-downcast-explicit",
+          text: "Ми повинні <b>явно</b> сказати компілятору: 'Я беру відповідальність на себе, я точно знаю, що там Собака!'. Ми робимо це круглими дужками <code>(Dog)</code>.<br><br><b>Аналогія:</b> Як перетворення <code>double</code> в <code>int</code> (<code>int i = (int)5.8;</code>). Ми явно погоджуємось, що можемо щось втратити (дробову частину), але наполягаємо на своєму.",
+          action: () => {
+            showElement("var-mydog");
+            setTimeout(
+              () => drawArrow("var-mydog", "obj-dog", "arrow-downcast", true),
+              600,
+            );
+          },
+        },
+        {
+          title: "Небезпека явного Downcast-у",
+          codeLine: null,
+          text: "Але що, якби <code>someAnim</code> вказувала на <b>Кота</b>, а ми зробили б <code>(Dog)someAnim</code>?<br><br>Компілятор пропустить код (бо ми 'взяли відповідальність'), але <b>під час виконання програми (Runtime)</b> станеться аварія — вилетить виняток <code>InvalidCastException</code>!",
+          action: () => {
+            hideArrow("arrow-dog");
+            hideArrow("arrow-downcast");
+            showElement("obj-cat");
+            setTimeout(() => {
+              drawArrow("var-someanim", "obj-cat", "arrow-cat", true);
+              setTimeout(() => {
+                const arr = document.getElementById("arrow-downcast");
+                drawArrow("var-mydog", "obj-cat", "arrow-downcast", true);
+                arr.parentElement.classList.add("arrow-error");
+                document.getElementById("var-mydog").innerHTML =
+                  "<span class='text-red-400 font-bold'>InvalidCastException!</span>";
+              }, 800);
+            }, 300);
+          },
+        },
+        {
+          title: "Безпечний Downcast: перевірка 'is'",
+          codeLine: "line-downcast-is",
+          text: "Щоб програма не падала, використовують безпечні перевірки. <br><br>Оператор <code>is</code> перевіряє, чи дійсно за посиланням лежить Собака. Якщо так, він автоматично створює нову змінну <code>safeDog</code> (це називається Pattern Matching, доступно з C# 7.0). Якщо там Кіт — код всередині <code>if</code> просто не виконається.",
+          action: () => {
+            unhideCode("line-downcast-is");
+            resetToSafeDowncast();
+          },
+        },
+        {
+          title: "Безпечний Downcast: оператор 'as'",
+          codeLine: "line-downcast-as",
+          text: "Інший спосіб — оператор <code>as</code>. Він намагається зробити каст. <br><br>Якщо за посиланням Собака — він записує її в <code>anotherDog</code>.<br>Якщо там Кіт — він не викидає помилку, а просто записує у змінну <code>anotherDog</code> значення <b><code>null</code></b>. Після цього ми самі маємо перевірити змінну на null.",
+          action: () => {
+            unhideCode("line-downcast-as");
+          },
+        },
+        {
+          title: "Перевірка знань",
+          codeLine: null,
+          text: "Що станеться при виконанні такого коду?<br><br><code class='bg-slate-800 p-2 rounded block mt-2'>Animal a = new Cat();<br>Dog d = (Dog)a;</code>",
+          action: () => {
+            showQuiz([
+              {
+                text: "Неявний Upcast, все працюватиме",
+                correct: false,
+                msg: "Неправильно. Тут ми намагаємось витягти Dog з Animal (це Downcast).",
+              },
+              {
+                text: "Помилка КОМПІЛЯЦІЇ",
+                correct: false,
+                msg: "Неправильно. Синтаксис (Dog)a дозволяє компілятору пропустити код.",
+              },
+              {
+                text: "Помилка RUNTIME (InvalidCastException)",
+                correct: true,
+                msg: "Точно! Ми обіцяли компілятору собаку, але в пам'яті лежить кіт. Програма впаде під час виконання.",
+              },
+            ]);
+          },
+        },
+      ];
+
+      let currentStep = 0;
+      let isDragging = false;
+
+      // --- Core Logic ---
+
+      function startGame() {
+        document.getElementById("intro-screen").style.display = "none";
+        document.getElementById("app-screen").style.display = "flex";
+        document.getElementById("total-steps").innerText = steps.length;
+        renderStep();
+      }
+
+      function renderStep() {
+        const step = steps[currentStep];
+
+        // Text & Title
+        document.getElementById("step-title").innerHTML = step.title;
+        document.getElementById("step-description").innerHTML = step.text;
+        document.getElementById("step-counter").innerText = currentStep + 1;
+
+        // Code highlight
+        document
+          .querySelectorAll(".code-line")
+          .forEach((el) => el.classList.remove("highlight-line"));
+        if (step.codeLine) {
+          document
+            .getElementById(step.codeLine)
+            .classList.add("highlight-line");
+          document
+            .getElementById(step.codeLine)
+            .scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+
+        // Buttons state
+        document.getElementById("btn-prev").disabled = currentStep === 0;
+        document.getElementById("btn-prev").className =
+          currentStep === 0
+            ? "px-6 py-2 bg-slate-700 rounded-lg text-white font-semibold opacity-50 cursor-not-allowed"
+            : "px-6 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-white font-semibold transition";
+
+        document.getElementById("btn-next").disabled = false;
+        document.getElementById("btn-next").className =
+          "px-8 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg text-white font-bold shadow-[0_0_15px_rgba(37,99,235,0.5)] transition";
+
+        if (currentStep === steps.length - 1) {
+          document.getElementById("btn-next").innerText = "Завершити";
+        } else {
+          document.getElementById("btn-next").innerText = "Далі";
+        }
+
+        // Cleanup specific interactive elements
+        document.getElementById("quiz-area").classList.add("hidden");
+        document.getElementById("quiz-area").innerHTML = "";
+        document
+          .getElementById("arrows-container")
+          .classList.remove("arrow-error");
+
+        // Execute step action
+        if (step.action) step.action();
+      }
+
+      function nextStep() {
+        if (currentStep < steps.length - 1) {
+          currentStep++;
+          renderStep();
+        } else {
+          alert("Вітаємо! Ви успішно розібрали Upcasting та Downcasting!");
+          currentStep = 0;
+          document.querySelectorAll(".hidden").forEach((el) => {
+            if (el.id.startsWith("line-downcast")) el.classList.add("hidden");
+          });
+          renderStep();
+        }
+      }
+
+      function prevStep() {
+        if (currentStep > 0) {
+          currentStep--;
+          renderStep();
+        }
+      }
+
+      // --- Visualizer Tools ---
+
+      function showElement(id) {
+        const el = document.getElementById(id);
+        el.classList.remove("hidden");
+        // Small timeout to allow display:block to apply before animating opacity
+        setTimeout(() => el.classList.add("visible"), 50);
+      }
+
+      function resetVisuals() {
+        [
+          "var-dog",
+          "var-cat",
+          "obj-dog",
+          "obj-cat",
+          "param-box-area",
+          "var-someanim",
+          "var-mydog",
+        ].forEach((id) => {
+          const el = document.getElementById(id);
+          el.classList.remove("visible");
+          el.classList.add("hidden");
+        });
+        document.getElementById("var-dog").style.opacity = "1";
+        document.getElementById("var-dog").classList.remove("interactive");
+        document.getElementById("box-animal").classList.remove("active");
+        document.getElementById("assign-text").classList.add("hidden");
+        document.getElementById("var-mydog").innerHTML =
+          `<span class="type">Dog</span> <span class="var">myDog</span>`;
+
+        hideAllArrows();
+      }
+
+      function resetVisualsPartial() {
+        ["var-dog", "var-cat", "obj-cat", "param-box-area"].forEach((id) => {
+          document.getElementById(id).classList.remove("visible");
+          document.getElementById(id).classList.add("hidden");
+        });
+        hideAllArrows();
+        document.getElementById("var-mydog").innerHTML =
+          `<span class="type">Dog</span> <span class="var">myDog</span>`;
+        document
+          .getElementById("arrows-container")
+          .classList.remove("arrow-error");
+      }
+
+      function resetToSafeDowncast() {
+        document
+          .getElementById("arrows-container")
+          .classList.remove("arrow-error");
+        document.getElementById("var-mydog").classList.remove("visible");
+        document.getElementById("var-mydog").classList.add("hidden");
+        hideArrow("arrow-downcast");
+      }
+
+      function unhideCode(id) {
+        const el = document.getElementById(id);
+        el.classList.remove("hidden");
+        // Trigger reflow
+        void el.offsetWidth;
+      }
+
+      // --- SVG Arrows Logic ---
+
+      function getCenterPoint(element) {
+        const rect = element.getBoundingClientRect();
+        const parentRect = document
+          .querySelector(".memory-area")
+          .getBoundingClientRect();
+        return {
+          x: rect.left - parentRect.left + rect.width / 2,
+          y: rect.top - parentRect.top + rect.height / 2,
+        };
+      }
+
+      function drawArrow(fromId, toId, arrowId, animate = false) {
+        const from = document.getElementById(fromId);
+        const to = document.getElementById(toId);
+        const arrow = document.getElementById(arrowId);
+
+        if (!from || !to || !arrow) return;
+
+        // Wait for DOM to stabilize if elements were just shown
+        setTimeout(() => {
+          const p1 = getCenterPoint(from);
+          const p2 = getCenterPoint(to);
+
+          // Curve calculation
+          const cp1x = p1.x + (p2.x - p1.x) / 2;
+          const cp1y = p1.y;
+          const cp2x = p1.x + (p2.x - p1.x) / 2;
+          const cp2y = p2.y;
+
+          const path = `M ${p1.x + from.offsetWidth / 2} ${p1.y} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x - to.offsetWidth / 2 - 10} ${p2.y}`;
+
+          arrow.setAttribute("d", path);
+          arrow.parentElement.classList.add("arrow-visible");
+
+          if (animate) {
+            const line = arrow;
+            line.style.transition = "none";
+            line.style.strokeDashoffset = "1000";
+            setTimeout(() => {
+              line.style.transition = "stroke-dashoffset 0.8s ease-out";
+              line.style.strokeDashoffset = "0";
+            }, 50);
+          }
+        }, 100);
+      }
+
+      function hideArrow(arrowId) {
+        const arrow = document.getElementById(arrowId);
+        if (arrow) arrow.setAttribute("d", "");
+      }
+
+      function hideAllArrows() {
+        ["arrow-dog", "arrow-cat", "arrow-param", "arrow-downcast"].forEach(
+          hideArrow,
+        );
+        document
+          .getElementById("arrows-container")
+          .classList.remove("arrow-visible");
+      }
+
+      function highlightArrow(arrowId) {
+        const arrow = document.getElementById(arrowId);
+        arrow.style.stroke = "#10b981"; // Emerald
+        setTimeout(() => (arrow.style.stroke = "#f59e0b"), 1500); // Back to amber
+      }
+
+      // --- Interactive Drag & Drop ---
+
+      let dragSource = null;
+      let dragTargetId = null;
+
+      function setupDragDrop() {
+        const source = document.getElementById("var-dog");
+        const target = document.getElementById("box-animal");
+        const dragLine = document.getElementById("drag-line");
+        const memArea = document.querySelector(".memory-area");
+
+        source.onmousedown = function (e) {
+          if (currentStep !== 3) return; // Only active on step 3
+          isDragging = true;
+          dragLine.style.display = "block";
+
+          const sourceCenter = getCenterPoint(source);
+          dragLine.setAttribute(
+            "x1",
+            sourceCenter.x +
+              memArea.getBoundingClientRect().left +
+              source.offsetWidth / 2,
+          );
+          dragLine.setAttribute(
+            "y1",
+            sourceCenter.y + memArea.getBoundingClientRect().top,
+          );
+
+          document.onmousemove = function (e) {
+            if (!isDragging) return;
+            dragLine.setAttribute("x2", e.clientX);
+            dragLine.setAttribute("y2", e.clientY);
+          };
+
+          document.onmouseup = function (e) {
+            isDragging = false;
+            dragLine.style.display = "none";
+            document.onmousemove = null;
+            document.onmouseup = null;
+
+            // Check if dropped on target
+            const targetRect = target.getBoundingClientRect();
+            if (
+              e.clientX >= targetRect.left &&
+              e.clientX <= targetRect.right &&
+              e.clientY >= targetRect.top &&
+              e.clientY <= targetRect.bottom
+            ) {
+              // Success!
+              source.classList.remove("interactive");
+              target.classList.remove("active");
+              target.style.borderColor = "#10b981";
+              target.style.color = "#10b981";
+              document.getElementById("assign-text").classList.remove("hidden");
+
+              // Draw official arrow
+              drawArrow("box-animal", "obj-dog", "arrow-param", true);
+
+              // Enable Next button
+              const btnNext = document.getElementById("btn-next");
+              btnNext.disabled = false;
+              btnNext.classList.remove("opacity-50", "cursor-not-allowed");
+              btnNext.classList.add("shadow-[0_0_15px_rgba(37,99,235,0.5)]");
+              btnNext.innerText = "Чудово! Далі";
+            }
+          };
+        };
+      }
+
+      // --- Quiz Logic ---
+
+      function showQuiz(options) {
+        const area = document.getElementById("quiz-area");
+        area.classList.remove("hidden");
+        document.getElementById("btn-next").disabled = true;
+        document
+          .getElementById("btn-next")
+          .classList.add("opacity-50", "cursor-not-allowed");
+
+        options.forEach((opt, index) => {
+          const btn = document.createElement("button");
+          btn.className = "quiz-option text-left text-slate-200";
+          btn.innerHTML = `<span class="font-bold mr-2">${index + 1}.</span> ${opt.text}`;
+
+          btn.onclick = () => {
+            // Reset all
+            area.querySelectorAll("button").forEach((b) => {
+              b.className = "quiz-option text-left text-slate-200 opacity-50";
+              b.disabled = true;
+            });
+
+            if (opt.correct) {
+              btn.className = "quiz-option text-left text-white correct";
+              btn.innerHTML += `<div class="mt-2 text-sm text-emerald-300 font-bold">✅ ${opt.msg}</div>`;
+
+              // Unlock next
+              const btnNext = document.getElementById("btn-next");
+              btnNext.disabled = false;
+              btnNext.classList.remove("opacity-50", "cursor-not-allowed");
+            } else {
+              btn.className = "quiz-option text-left text-white wrong";
+              btn.innerHTML += `<div class="mt-2 text-sm text-red-300 font-bold">❌ ${opt.msg}</div>`;
+              // Allow retry
+              setTimeout(() => showQuiz(options), 3000);
+            }
+          };
+          area.appendChild(btn);
+        });
+      }
+    </script>
+  </body>
+</html>
